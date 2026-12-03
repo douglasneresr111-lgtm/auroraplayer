@@ -1,0 +1,62 @@
+AURORA PLAYER - COMO GERAR O APK PELO GITHUB
+=============================================
+
+O QUE E ESTE PROJETO
+Aplicativo Android com o Aurora Player (player, equalizador de 5 bandas,
+Bass Boost, Virtualizer, biblioteca, favoritos, fundo e cor do tema).
+Diferente da versao web, o app le AUTOMATICAMENTE todas as musicas da
+pasta Download (inclusive subpastas), sem escolher nada. Ele guarda a
+ultima musica e a posicao, e continua tocando com a tela apagada, com
+uma notificacao de reproducao.
+
+PASSO A PASSO (so pelo navegador, sem instalar nada)
+1. Crie uma conta em https://github.com (gratis) e entre nela.
+2. Clique em "+" (canto superior direito) > "New repository".
+   De um nome (ex.: aurora-player), deixe Public ou Private e clique
+   em "Create repository".
+3. Extraia este ZIP no seu computador. Abra a pasta AuroraPlayer.
+4. No repositorio, clique em "uploading an existing file" (ou
+   Add file > Upload files) e arraste TODO O CONTEUDO da pasta
+   AuroraPlayer (as pastas app e .github e os arquivos soltos).
+   Clique em "Commit changes".
+   - Se a pasta ".github" nao subir (ela comeca com ponto e alguns
+     sistemas a escondem): clique em Add file > Create new file,
+     escreva o nome  .github/workflows/build.yml  (as barras criam
+     as pastas), cole o texto do arquivo workflow-build.yml e
+     clique em "Commit changes".
+5. Abra a aba "Actions". O fluxo "Build APK" inicia sozinho. Se nao
+   iniciar, clique em "Build APK" > "Run workflow". Leva de 3 a 6
+   minutos. Quando aparecer um circulo verde, terminou.
+6. Clique na execucao concluida. Em "Artifacts", baixe
+   "AuroraPlayer-apk" (vem em .zip). Extraia e voce tera o
+   app-debug.apk.
+7. Copie o app-debug.apk para o celular e instale. Se o Android
+   avisar sobre "fontes desconhecidas", permita para o app que voce
+   esta usando para abrir o arquivo (Arquivos, Chrome etc.).
+8. Ao abrir pela primeira vez, permita o acesso a musicas/audio e as
+   notificacoes.
+
+COMO USAR
+- Suas musicas da pasta Download aparecem na aba Biblioteca. Baixou
+  musicas novas? Toque em "Atualizar".
+- O botao Voltar apenas minimiza o app (a musica continua tocando).
+  Para parar, pause a musica.
+- Configuracoes: fundo (Aurora, imagem original ou da galeria) e a
+  barra de cor do tema.
+
+OBSERVACOES
+- O app le a pasta "Download". Musicas em outras pastas nao aparecem.
+  O Android so lista arquivos que ja foram indexados; se acabou de
+  baixar e nao aparece, reinicie o celular ou abra o app de arquivos.
+- O arquivo gerado e um APK de teste (debug), assinado
+  automaticamente: serve para instalar e usar normalmente, mas nao
+  para publicar na Play Store.
+- Se o Actions mostrar um X vermelho, abra a execucao, clique no
+  passo que falhou e copie a mensagem de erro para pedir ajuda.
+
+ESTRUTURA
+ .github/workflows/build.yml   receita que gera o APK no GitHub
+ workflow-build.yml            copia da receita (para colar a mao)
+ app/src/main/assets/index.html   a tela do Aurora Player
+ app/src/main/java/...         codigo Android (leitura do Download,
+                               audio, notificacao)
