@@ -1,3 +1,13 @@
+NOVIDADES DA VERSAO 1.1
+- Audio agora roda no codigo nativo (Kotlin): Equalizador do Android
+  de 5 bandas (ate +-15 dB), Bass Boost, Virtualizer e Loudness reais.
+- Notificacao de reproducao com capa, anterior, play/pause e proxima.
+- Botoes do Bluetooth, fones e tela de bloqueio controlam o app.
+- Capa da musica (ou da pasta) aparece na aba Player.
+- A barra de mini-player nao aparece mais nas outras abas.
+- Permissoes pedidas: musicas/audio, notificacoes e "microfone"
+  (so para desenhar o espectro; nada e gravado).
+
 AURORA PLAYER - COMO GERAR O APK PELO GITHUB
 =============================================
 
