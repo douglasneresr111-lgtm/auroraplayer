@@ -20,12 +20,12 @@ import java.io.FilterInputStream
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private var chooser: ValueCallback<Array<Uri>>? = null
-    private var running = false
     private var loaded = false
     private val host = "app.local"
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        Engine.init(this)
         window.statusBarColor = Color.parseColor("#020817")
         window.navigationBarColor = Color.parseColor("#020817")
         web = WebView(this).apply {
@@ -50,7 +50,11 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33) {
             need += Manifest.permission.READ_MEDIA_AUDIO
             need += Manifest.permission.POST_NOTIFICATIONS
-        } else need += Manifest.permission.READ_EXTERNAL_STORAGE
+            need += Manifest.permission.RECORD_AUDIO
+        } else {
+            need += Manifest.permission.READ_EXTERNAL_STORAGE
+            need += Manifest.permission.RECORD_AUDIO
+        }
         val miss = need.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (miss.isEmpty()) load() else requestPermissions(miss.toTypedArray(), 1)
     }
@@ -72,7 +76,6 @@ class MainActivity : Activity() {
     override fun onBackPressed() { moveTaskToBack(true) }
 
     override fun onDestroy() {
-        stopService(Intent(this, KeepAlive::class.java))
         web.destroy()
         super.onDestroy()
     }
@@ -100,15 +103,27 @@ class MainActivity : Activity() {
             return out.toString()
         }
 
+        @JavascriptInterface fun play(id: Long, pos: Int, auto: Boolean) { Engine.play(id, pos, auto) }
+        @JavascriptInterface fun toggle() { Engine.toggle() }
+        @JavascriptInterface fun next() { Engine.next() }
+        @JavascriptInterface fun prev() { Engine.prev() }
+        @JavascriptInterface fun seek(ms: Int) { Engine.seek(ms) }
+        @JavascriptInterface fun setMode(shuf: Boolean, r: Int) { Engine.setMode(shuf, r) }
+        @JavascriptInterface fun state(): String = Engine.state()
+        @JavascriptInterface fun art(id: Long): String = Engine.art(id)
+        @JavascriptInterface fun fft(): String = Engine.fft()
+
         @JavascriptInterface
-        fun playing(p: Boolean) {
-            runOnUiThread {
-                val i = Intent(this@MainActivity, KeepAlive::class.java)
-                try {
-                    if (p && !running) { startForegroundService(i); running = true }
-                    else if (!p && running) { stopService(i); running = false }
-                } catch (e: Exception) { }
-            }
+        fun setQueue(json: String, shuf: Boolean, r: Int) {
+            val a = JSONArray(json)
+            Engine.setQueue(LongArray(a.length()) { a.getLong(it) }, shuf, r)
+        }
+
+        @JavascriptInterface
+        fun setFx(json: String) {
+            val o = JSONObject(json)
+            val g = o.getJSONArray("g")
+            Engine.setFx(DoubleArray(5) { g.optDouble(it, 0.0) }, o.optDouble("bass", 0.0), o.optDouble("virt", 0.0), o.optDouble("loud", 0.0))
         }
     }
 
