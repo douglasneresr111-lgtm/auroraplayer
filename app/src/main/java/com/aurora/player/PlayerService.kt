@@ -35,7 +35,7 @@ class PlayerService : Service() {
     fun demote() {
         // REMOVE evita que a notificação pausada fique destacada e reapareça.
         if (Build.VERSION.SDK_INT >= 24) stopForeground(Service.STOP_FOREGROUND_REMOVE)
-        else @Suppress("DEPRECATION") stopForeground(true)
+        else stopForeground(true)
         (getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager).cancel(1)
         Engine.started = false
         stopSelf()
