@@ -208,11 +208,13 @@ header h1{font-size:clamp(19px,5vw,24px);letter-spacing:1.4px;text-shadow:0 0 8p
   <div class="pn"><button class="btn" id="sDir">📁 Escolher pasta</button><button class="btn" id="sRef">🔄 Atualizar pasta</button><button class="btn" id="sClr">🗑 Limpar biblioteca salva</button>
   <span id="sHint" style="width:100%">Escolha uma subpasta de Download ou a pasta Music: o Android bloqueia a pasta Download inteira. Tudo que estiver dentro, inclusive subpastas, é lido.</span></div>
   <h2>APARÊNCIA</h2><div class="pn"><span style="width:100%">Escolha a cor dos detalhes neon</span><input type="range" id="hue" min="0" max="360" step="1" value="195"><button class="btn" id="hueReset">↺ Cor azul original</button></div>
+  <h2>SOBRE</h2>
+  <div class="pn"><button class="btn" data-go="about">ⓘ Sobre o Aurora Player</button></div>
 </section>
 
 <section id="s-about" class="scr">
  <header><button class="ib" data-go="set">‹</button><h1>SOBRE</h1><span class="ib" style="display:grid;place-items:center">♫</span></header>
- <div class="pn hero-about"><div class="headphones">🎧</div><h2>AURORA<br>PLAYER</h2><div class="tag">Music On The Go</div><p>Versão 1.0.0</p><p>Seu som. Seu estilo. Sua Aurora.</p></div>
+ <div class="pn hero-about"><div class="headphones">🎧</div><h2>AURORA<br>PLAYER</h2><div class="tag">Music On The Go</div><p>Versão 1.1.0</p><p>Seu som. Seu estilo. Sua Aurora.</p></div>
  <div class="screen-intro" style="text-align:center">Equalizador de 5 bandas · Bass Boost · Virtualizer</div>
 </section>
 </div>
@@ -224,7 +226,6 @@ header h1{font-size:clamp(19px,5vw,24px);letter-spacing:1.4px;text-shadow:0 0 8p
   <button data-go="playlist"><b>☷</b>Playlist</button>
   <button data-go="eq"><b>▥</b>Equalizador</button>
   <button data-go="set"><b>⚙</b>Ajustes</button>
-  <button data-go="about"><b>ⓘ</b>Sobre</button>
 </nav>
 <div id="dlg" hidden><div class="pn"><b id="dt"></b><input class="in" id="dn" maxlength="24" placeholder="Nome do preset">
   <div class="row" style="margin:0"><button class="btn on" id="dOk">Salvar</button><button class="btn" id="dDel">Excluir</button><button class="btn" id="dNo">Cancelar</button></div></div></div>
@@ -260,7 +261,7 @@ addEventListener('resize', fit);
 function show(n) {
   scr = n;
   $$('.scr').forEach(s => s.classList.toggle('on', s.id === 's-' + n));
-  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.go === n));
+  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.go === (n === 'about' ? 'set' : n)));
   $('#mini').hidden = true;
   fit();
   if (n === 'eq') { try { initAudio(); } catch (e) {} syncEq(); }
