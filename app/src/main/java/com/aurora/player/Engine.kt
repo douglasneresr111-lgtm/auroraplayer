@@ -287,12 +287,14 @@ object Engine {
             .setState(if (pl) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, pos.toLong(), if (pl) 1f else 0f)
             .build())
         val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        session?.isActive = pl
         if (pl) {
             shown = true
             if (!started) startSvc() else nm.notify(1, notif())
-        } else if (shown) {
-            if (started) PlayerService.inst?.demote()
-            nm.notify(1, notif())
+        } else {
+            // Pausou/parou: remove a notificação em vez de republicá-la.
+            shown = false
+            if (started) PlayerService.inst?.demote() else nm.cancel(1)
         }
     }
 
@@ -332,6 +334,17 @@ object Engine {
 
     // ações vindas dos botões da notificação
     fun cmd(a: String?) {
-        when (a) { "play" -> h.post { doResume() }; "pause" -> h.post { doPause() }; "next" -> next(); "prev" -> prev(); "dismiss" -> shown = false }
+        when (a) {
+            "play" -> h.post { doResume() }
+            "pause" -> h.post { doPause() }
+            "next" -> next()
+            "prev" -> prev()
+            "dismiss" -> h.post {
+                shown = false
+                (app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(1)
+                session?.isActive = false
+                if (!isPlaying()) PlayerService.inst?.demote()
+            }
+        }
     }
 }
