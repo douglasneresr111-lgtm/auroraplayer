@@ -1,3 +1,10 @@
+NOVIDADES DA VERSAO 1.2
+- Som original: os efeitos ficam desligados ate voce mexer no
+  equalizador, Bass Boost, Virtualizer ou Loudness.
+- A notificacao so fica fixa enquanto toca. Pausou: pode dispensar e
+  ela nao volta. Fechou o app pausado: a notificacao some.
+- "Sobre" agora fica dentro de Ajustes.
+
 NOVIDADES DA VERSAO 1.1
 - Audio agora roda no codigo nativo (Kotlin): Equalizador do Android
   de 5 bandas (ate +-15 dB), Bass Boost, Virtualizer e Loudness reais.
