@@ -23,9 +23,10 @@ header h1.l{text-align:left}
 .btn{background:linear-gradient(#18243a,#0a1220);border:1px solid hsl(calc(var(--h) + 15) 100% 60% / .5);color:#dff0ff;padding:9px 12px;border-radius:12px;font-size:14px}
 .btn.on{border-color:var(--cy);color:var(--cy);box-shadow:0 0 10px hsl(var(--h) 100% 55% / .45)}
 .pn{border:1px solid hsl(calc(var(--h) + 15) 100% 60% / .55);background:linear-gradient(rgba(10,24,52,.85),rgba(4,10,26,.9));border-radius:16px;box-shadow:0 0 18px hsl(calc(var(--h) + 15) 100% 60% / .35),inset 0 0 20px hsl(calc(var(--h) + 15) 100% 60% / .2)}
-.vw{position:relative;width:32px;flex:none}
+.vw{position:relative;width:44px;min-width:44px;flex:none;align-self:stretch;min-height:180px;border:1px solid hsl(var(--h) 100% 58% / .45);border-radius:9px;background:linear-gradient(180deg,rgba(0,8,24,.9),rgba(4,20,42,.78));box-shadow:inset 0 0 10px hsl(var(--h) 100% 55% / .16),0 0 9px hsl(var(--h) 100% 55% / .22);overflow:hidden}
 canvas{position:absolute;inset:0;width:100%;height:100%}
-.stage{display:flex;gap:6px;align-items:stretch}
+.stage{display:flex;gap:8px;align-items:stretch;min-height:190px}
+@media(max-width:380px){.vw{width:36px;min-width:36px}.stage{gap:5px}}
 .art{position:relative;flex:1;aspect-ratio:1;border-radius:18px;overflow:hidden;border:2px solid var(--b1);box-shadow:0 0 22px var(--b1),inset 0 0 12px var(--b1)}
 .art img{width:100%;height:100%;object-fit:cover;display:block}
 .art canvas{top:auto;height:34%;background:linear-gradient(transparent,rgba(2,8,23,.75))}
@@ -377,8 +378,19 @@ function bars(cv, seg) {
   }
 }
 function meter(cv, a) {
-  const g = cv.getContext('2d'), w = cv.width, h = cv.height, S = 14, cw = w / a.length, ch = h / S; g.clearRect(0, 0, w, h);
-  a.forEach((v, c) => { const n = Math.round(Math.min(1, v ** 1.3 * 1.15) * S); for (let j = 0; j < n; j++) { g.fillStyle = `hsl(${HUE + 13 - j * 1.4} 100% ${50 + j * 1.2}%)`; g.fillRect(c * cw + cw * .12, h - (j + 1) * ch + ch * .12, cw * .76, ch * .76); } });
+  const g = cv.getContext('2d'), w = cv.width, h = cv.height, S = 18, cw = w / a.length, ch = h / S;
+  g.clearRect(0, 0, w, h);
+  // Ganho visual suave para que as duas colunas laterais aproveitem melhor a altura.
+  a.forEach((v, c) => {
+    const level = Math.max(0, Math.min(1, Math.pow(Math.max(0, v), .72) * 1.28));
+    const n = Math.round(level * S);
+    for (let j = 0; j < n; j++) {
+      g.fillStyle = `hsl(${HUE + 13 - j * 1.1} 100% ${50 + j * 1.15}%)`;
+      g.shadowColor = `hsl(${HUE} 100% 55%)`; g.shadowBlur = 5;
+      g.fillRect(c * cw + cw * .10, h - (j + 1) * ch + ch * .10, cw * .80, ch * .80);
+    }
+  });
+  g.shadowBlur = 0;
 }
 const FR = Float32Array.from({ length: 96 }, (_, i) => 20 * 1000 ** (i / 95)), M = new Float32Array(96), P = new Float32Array(96), T = new Float32Array(96);
 function curve() {
