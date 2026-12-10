@@ -18,16 +18,28 @@ class PlayerService : Service() {
         Engine.init(this)
         val a = i?.action
         if (a == null) {
-            val n = Engine.notif()
-            if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-            else startForeground(1, n)
-            Engine.started = true
+            // O serviço só pode publicar a notificação se a reprodução estiver ativa.
+            if (Engine.isPlaying()) {
+                val n = Engine.notif()
+                if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+                else startForeground(1, n)
+                Engine.started = true
+            } else {
+                stopSelf()
+            }
         } else Engine.cmd(a)
         return START_NOT_STICKY
     }
 
     /** Pausado: solta o primeiro plano, e a notificação pode ser dispensada sem voltar. */
-    fun demote() { stopForeground(Service.STOP_FOREGROUND_DETACH); Engine.started = false }
+    fun demote() {
+        // REMOVE evita que a notificação pausada fique destacada e reapareça.
+        if (Build.VERSION.SDK_INT >= 24) stopForeground(Service.STOP_FOREGROUND_REMOVE)
+        else @Suppress("DEPRECATION") stopForeground(true)
+        (getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager).cancel(1)
+        Engine.started = false
+        stopSelf()
+    }
 
     /** App fechado nos recentes: se não está tocando, encerra e some a notificação. */
     override fun onTaskRemoved(r: Intent?) {
