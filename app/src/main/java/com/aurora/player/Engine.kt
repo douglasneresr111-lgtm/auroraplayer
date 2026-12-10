@@ -41,6 +41,7 @@ import kotlin.math.ln
 object Engine {
     lateinit var app: Context
     @Volatile var started = false
+    @Volatile var shown = false
     @Volatile var cur = -1L
     private val h = Handler(Looper.getMainLooper())
     private var mp: MediaPlayer? = null
@@ -84,10 +85,10 @@ object Engine {
             })
             isActive = true
         }
-        try { eq = Equalizer(0, sid).apply { enabled = true } } catch (e: Throwable) { }
-        try { bb = BassBoost(0, sid).apply { enabled = true } } catch (e: Throwable) { }
-        try { vz = Virtualizer(0, sid).apply { enabled = true } } catch (e: Throwable) { }
-        try { le = LoudnessEnhancer(sid).apply { enabled = true } } catch (e: Throwable) { }
+        try { eq = Equalizer(0, sid) } catch (e: Throwable) { }
+        try { bb = BassBoost(0, sid) } catch (e: Throwable) { }
+        try { vz = Virtualizer(0, sid) } catch (e: Throwable) { }
+        try { le = LoudnessEnhancer(sid) } catch (e: Throwable) { }
         applyFx()
     }
 
@@ -116,7 +117,7 @@ object Engine {
         if (viz == null && System.currentTimeMillis() - vizTry > 3000) {
             vizTry = System.currentTimeMillis()
             if (app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                try { viz = Visualizer(sid).apply { captureSize = 256; enabled = true } } catch (e: Throwable) { }
+                try { viz = Visualizer(sid).apply { setCaptureSize(256); setEnabled(true) } } catch (e: Throwable) { }
             }
         }
         val v = viz ?: return ""
@@ -149,14 +150,14 @@ object Engine {
             mp = p
             cur = id
             loadMeta(id, uri)
-            if (auto && focus()) { p.start(); startSvc() }
+            if (auto && focus()) p.start()
             update()
         } catch (e: Exception) { update() }
     }
 
     private fun doResume() {
         val p = mp ?: return
-        if (focus()) { try { p.start() } catch (e: Exception) { }; startSvc(); update() }
+        if (focus()) { try { p.start() } catch (e: Exception) { }; update() }
     }
 
     private fun doPause() { try { mp?.pause() } catch (e: Exception) { }; update() }
@@ -244,27 +245,35 @@ object Engine {
         session?.setMetadata(mb.build())
     }
 
-    /** Equalizador do sistema (5 bandas), Bass Boost, Virtualizer e ganho de volume. */
+    /** Efeitos ficam DESLIGADOS (som original) até você mexer no equalizador. */
     private fun applyFx() {
+        val eqOn = bass > 0.0 || gains.any { it != 0.0 }
+        val head = maxOf(0.0, gains.maxOrNull() ?: 0.0) + bass * 9
         try {
             eq?.let { e ->
-                val r = e.bandLevelRange
-                for (b in 0 until e.numberOfBands.toInt()) {
-                    val f = e.getCenterFreq(b.toShort()) / 1000.0
-                    var j = 0
-                    var best = 1e9
-                    for (k in F.indices) { val d = abs(ln(f / F[k])); if (d < best) { best = d; j = k } }
-                    var g = gains[j]
-                    if (f < 150) g += bass * 9 else if (f < 500) g += bass * 4
-                    e.setBandLevel(b.toShort(), (g * 100).toInt().coerceIn(r[0].toInt(), r[1].toInt()).toShort())
+                if (eqOn) {
+                    val r = e.bandLevelRange
+                    for (b in 0 until e.numberOfBands.toInt()) {
+                        val f = e.getCenterFreq(b.toShort()) / 1000.0
+                        var j = 0
+                        var best = 1e9
+                        for (k in F.indices) { val d = abs(ln(f / F[k])); if (d < best) { best = d; j = k } }
+                        var g = gains[j]
+                        if (f < 150) g += bass * 9 else if (f < 500) g += bass * 4
+                        e.setBandLevel(b.toShort(), (g * 100).toInt().coerceIn(r[0].toInt(), r[1].toInt()).toShort())
+                    }
                 }
+                e.setEnabled(eqOn)
             }
         } catch (x: Throwable) { }
-        try { bb?.setStrength((bass * 1000).toInt().toShort()) } catch (x: Throwable) { }
-        try { vz?.setStrength((virt * 1000).toInt().toShort()) } catch (x: Throwable) { }
+        try { bb?.let { if (bass > 0.0) it.setStrength((bass * 1000).toInt().toShort()); it.setEnabled(bass > 0.0) } } catch (x: Throwable) { }
+        try { vz?.let { if (virt > 0.0) it.setStrength((virt * 1000).toInt().toShort()); it.setEnabled(virt > 0.0) } } catch (x: Throwable) { }
         try {
-            val head = maxOf(0.0, gains.maxOrNull() ?: 0.0) + bass * 9
-            le?.setTargetGain(((loud * 12 - head * 0.4) * 100).toInt())
+            le?.let {
+                val on = loud > 0.0 || head > 0.0
+                if (on) it.setTargetGain(((loud * 12 - head * 0.4) * 100).toInt())
+                it.setEnabled(on)
+            }
         } catch (x: Throwable) { }
     }
 
@@ -277,7 +286,14 @@ object Engine {
                 PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SEEK_TO)
             .setState(if (pl) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, pos.toLong(), if (pl) 1f else 0f)
             .build())
-        if (started) (app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(1, notif())
+        val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (pl) {
+            shown = true
+            if (!started) startSvc() else nm.notify(1, notif())
+        } else if (shown) {
+            if (started) PlayerService.inst?.demote()
+            nm.notify(1, notif())
+        }
     }
 
     fun notif(): Notification {
@@ -294,6 +310,8 @@ object Engine {
             .setLargeIcon(art)
             .setContentIntent(tap)
             .setOngoing(pl)
+            .setDeleteIntent(PendingIntent.getService(app, 99, Intent(app, PlayerService::class.java).setAction("dismiss"),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             .setShowWhen(false)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .addAction(act(android.R.drawable.ic_media_previous, "Anterior", "prev"))
@@ -303,8 +321,17 @@ object Engine {
             .build()
     }
 
+    /** Fecha tudo: usado quando o app é removido dos recentes sem estar tocando. */
+    fun shutdown() {
+        h.post {
+            try { mp?.release() } catch (e: Exception) { }
+            mp = null; cur = -1L; shown = false; started = false
+            (app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(1)
+        }
+    }
+
     // ações vindas dos botões da notificação
     fun cmd(a: String?) {
-        when (a) { "play" -> h.post { doResume() }; "pause" -> h.post { doPause() }; "next" -> next(); "prev" -> prev() }
+        when (a) { "play" -> h.post { doResume() }; "pause" -> h.post { doPause() }; "next" -> next(); "prev" -> prev(); "dismiss" -> shown = false }
     }
 }
