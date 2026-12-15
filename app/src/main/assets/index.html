@@ -11,9 +11,9 @@
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
 body{background:#020817;color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;max-width:560px;margin:0 auto;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none}
-.bg{position:fixed;inset:-8%;z-index:-1;background:var(--bgimg) center/140% 140% no-repeat;transform:translateZ(0);will-change:background-position,filter,transform}
-.bg.animated{animation:auroraFlow 22s ease-in-out infinite alternate}
-@keyframes auroraFlow{0%{background-position:0% 20%;filter:hue-rotate(-12deg) saturate(1.05);transform:scale(1)}50%{background-position:70% 55%;filter:hue-rotate(22deg) saturate(1.28);transform:scale(1.035)}100%{background-position:100% 85%;filter:hue-rotate(58deg) saturate(1.18);transform:scale(1.015)}}
+.bg{position:fixed;inset:-3%;z-index:-1;background:var(--bgimg) center/cover no-repeat;transform:translate3d(0,0,0);will-change:transform,opacity;contain:strict}
+.bg.animated{animation:auroraFlow 28s ease-in-out infinite alternate}
+@keyframes auroraFlow{0%{opacity:.88;transform:translate3d(-1%,0,0) scale(1)}50%{opacity:1;transform:translate3d(1%,.5%,0) scale(1.015)}100%{opacity:.92;transform:translate3d(0,-.5%,0) scale(1.005)}}
 @media(prefers-reduced-motion:reduce){.bg.animated{animation:none}}
 #app{flex:1;min-height:0;display:flex;flex-direction:column}
 .scr{display:none;flex:1;min-height:0;flex-direction:column;overflow-y:auto;overflow-x:hidden;padding:0 14px}
@@ -389,7 +389,7 @@ function meter(cv, a) {
     const n = Math.round(level * S);
     for (let j = 0; j < n; j++) {
       g.fillStyle = `hsl(${HUE + 13 - j * 1.1} 100% ${50 + j * 1.15}%)`;
-      g.shadowColor = `hsl(${HUE} 100% 55%)`; g.shadowBlur = 5;
+      g.shadowBlur = 0;
       g.fillRect(c * cw + cw * .10, h - (j + 1) * ch + ch * .10, cw * .80, ch * .80);
     }
   });
@@ -409,7 +409,10 @@ function curve() {
   g.lineTo(w, y(0)); g.lineTo(0, y(0)); g.fillStyle = `hsl(${HUE} 100% 55% / .18)`; g.fill();
 }
 const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
-(function loop() {
+(let lastVisualFrame = 0;
+function loop(now = 0) {
+  if (now - lastVisualFrame < 33) { requestAnimationFrame(loop); return; }
+  lastVisualFrame = now;
   const playing = NATIVE ? nPlaying : an && !au.paused;
   if (playing) NATIVE ? nFft() : an.getByteFrequencyData(data);
   for (let i = 0; i < N; i++) { const k = 1 + Math.floor((i / N) ** 2 * 70); vals[i] = Math.max(playing ? data[k] / 255 : 0, vals[i] * .88); }
