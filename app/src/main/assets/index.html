@@ -242,7 +242,7 @@ header h1{font-size:clamp(19px,5vw,24px);letter-spacing:1.4px;text-shadow:0 0 8p
 <script>
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const au = $('#au');
-$('#cover').src = COVER;
+// A capa padrão será configurada separadamente quando o recurso estiver incluído.
 const NATIVE = !!window.Android;
 let nPlaying = false;
 const nFft = () => { try { const s = Android.fft(); if (s.length === 128) for (let i = 0; i < 128; i++) data[i] = s.charCodeAt(i) - 32; } catch (e) {} };
