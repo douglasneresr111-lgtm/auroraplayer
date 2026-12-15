@@ -135,6 +135,9 @@ class MainActivity : Activity() {
         val p = r.url.path ?: "/"
         if (p.startsWith("/audio/")) return audio(p.removePrefix("/audio/").toLongOrNull() ?: return notFound(), r)
         if (p == "/" || p == "/index.html") return WebResourceResponse("text/html", "utf-8", assets.open("index.html"))
+        if (p == "/default_cover.jpg" || p == "/default_cover.png") {
+            return try { WebResourceResponse(if (p.endsWith("jpg")) "image/jpeg" else "image/png", null, assets.open(p.removePrefix("/"))) } catch (e: Exception) { notFound() }
+        }
         return notFound()
     }
 
