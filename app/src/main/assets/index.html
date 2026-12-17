@@ -146,6 +146,19 @@ header h1{font-size:clamp(19px,5vw,24px);letter-spacing:1.4px;text-shadow:0 0 8p
 @media(max-height:700px){.art{max-height:30vh}.mb.lg{width:82px;height:82px}.mb.sm{width:58px;height:58px}.ctl{margin:7px 0}.eqm{min-height:230px}.trk{height:155px}}
 
 .kw{font-size:12px}
+/* botões do player no estilo da referência (aço escovado + anel neon) */
+.ctl{display:flex;justify-content:space-between;align-items:center;gap:4px;margin:18px 2px 26px}
+.sk{margin-top:auto;padding-top:10px}
+.mb{position:relative;border:0;background:radial-gradient(circle at 50% 30%,#0d2b55,#020a18 75%);box-shadow:0 0 0 3px #020a18,0 0 0 5px hsl(var(--h) 100% 58%),0 0 16px 3px hsl(var(--h) 100% 55% / .7),inset 0 0 12px hsl(var(--h) 100% 55% / .55)}
+.mb.sm{width:clamp(56px,17vw,70px);height:clamp(56px,17vw,70px)}
+.mb.lg{width:clamp(84px,26vw,104px);height:clamp(84px,26vw,104px);box-shadow:0 0 0 4px #020a18,0 0 0 7px hsl(var(--h) 100% 58%),0 0 0 9px #020a18,0 0 22px 6px hsl(var(--h) 100% 55% / .7),inset 0 0 16px hsl(var(--h) 100% 55% / .6)}
+.mb span{width:66%;height:66%;background:conic-gradient(from 40deg,#4d5a6e,#dbe4ef,#7a8699,#eef3f9,#55627a,#c9d3e0,#4d5a6e);border:2px solid #0a1730;box-shadow:inset 0 2px 5px rgba(255,255,255,.35),inset 0 -3px 6px rgba(0,0,0,.55)}
+.mb svg{width:50%;fill:#f4faff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
+.tg{position:relative;width:clamp(44px,13vw,56px);height:clamp(44px,13vw,56px);border-radius:50%;padding:0;display:grid;place-items:center;opacity:.55;background:radial-gradient(circle at 50% 30%,#10305c,#030c1d 75%);border:2px solid #7f8da3;box-shadow:0 0 0 2px #020a18,0 0 8px hsl(var(--h) 100% 55% / .35)}
+.tg svg{width:52%;fill:var(--cy);filter:drop-shadow(0 0 4px var(--cy))}
+.tg.on{opacity:1;border-color:var(--cy);box-shadow:0 0 0 2px #020a18,0 0 14px 2px hsl(var(--h) 100% 55% / .8)}
+#bRep[data-m="2"]::after{content:"1";position:absolute;right:-2px;top:-2px;width:15px;height:15px;border-radius:50%;background:var(--cy);color:#021;font:700 11px/15px system-ui;text-align:center}
+@media(max-height:700px){.mb.lg{width:80px;height:80px}.mb.sm{width:56px;height:56px}.ctl{margin:10px 2px 14px}}
 </style>
 </head>
 <body>
@@ -163,11 +176,11 @@ header h1{font-size:clamp(19px,5vw,24px);letter-spacing:1.4px;text-shadow:0 0 8p
   <div id="artist">Abra a Biblioteca e escolha uma pasta</div>
   <div class="sk"><span id="tCur">0:00</span><input type="range" id="seek" min="0" max="1" value="0" step="any"><span id="tTot">0:00</span></div>
   <div class="ctl">
-    <button class="tg" id="bShuf">🔀</button>
+    <button class="tg" id="bShuf" aria-label="Aleatório"><svg viewBox="0 0 24 24"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg></button>
     <button class="mb sm" id="bPrev"><span><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></span></button>
     <button class="mb lg" id="bPlay"><span></span></button>
     <button class="mb sm" id="bNext"><span><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></span></button>
-    <button class="tg" id="bRep">🔁</button>
+    <button class="tg" id="bRep" aria-label="Repetir"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg></button>
   </div>
 </section>
 
@@ -573,7 +586,7 @@ $('#bPlay').onclick = $('#mPlay').onclick = toggle;
 $('#bNext').onclick = $('#mNext').onclick = () => next(false);
 $('#bPrev').onclick = prev;
 $('#bShuf').onclick = e => { shuffle = !shuffle; e.currentTarget.classList.toggle('on', shuffle); };
-$('#bRep').onclick = e => { rep = (rep + 1) % 3; e.currentTarget.classList.toggle('on', rep > 0); e.currentTarget.textContent = rep === 2 ? '🔂' : '🔁'; };
+$('#bRep').onclick = e => { rep = (rep + 1) % 3; e.currentTarget.classList.toggle('on', rep > 0); e.currentTarget.dataset.m = rep; };
 if ('mediaSession' in navigator) {
   const m = navigator.mediaSession;
   m.setActionHandler('play', toggle); m.setActionHandler('pause', toggle);
@@ -651,7 +664,7 @@ if (NATIVE) {
     if (document.hidden) return;
     let s; try { s = JSON.parse(Android.state()); } catch (e) { return; }
     nPlaying = s.playing;
-    if (first) { first = false; shuffle = s.shuf; rep = s.rep; $('#bShuf').classList.toggle('on', shuffle); $('#bRep').classList.toggle('on', rep > 0); $('#bRep').textContent = rep === 2 ? '🔂' : '🔁'; }
+    if (first) { first = false; shuffle = s.shuf; rep = s.rep; $('#bShuf').classList.toggle('on', shuffle); $('#bRep').classList.toggle('on', rep > 0); $('#bRep').dataset.m = rep; }
     $('#bPlay span').innerHTML = s.playing ? IC.pause : IC.play; $('#mPlay').textContent = s.playing ? '⏸' : '▶';
     if (s.id > 0 && s.id !== lastId) { const sg = songs.find(x => x.key === 'n' + s.id); if (sg) { lastId = s.id; cur = sg; uiTrack(sg); } }
     const d = s.dur / 1000, p = s.pos / 1000;
