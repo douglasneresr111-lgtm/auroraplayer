@@ -1,3 +1,10 @@
+NOVIDADES DA VERSAO 1.5
+- Botoes com aneis mais finos, parecidos com a imagem de referencia.
+- Ao tocar, o centro do botao acende.
+- Espectro lateral sem bordas e sem tracejado quando parado.
+- Ajustes > Espectro: mostra se o espectro esta ativo e permite
+  liberar a permissao de microfone (necessaria para o espectro).
+
 NOVIDADES DA VERSAO 1.4
 - Botoes do player no estilo da imagem de referencia (aco escovado
   com anel neon) e posicionados mais abaixo, perto das abas.
