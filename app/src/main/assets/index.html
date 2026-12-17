@@ -232,8 +232,6 @@ header h1{font-size:clamp(19px,5vw,24px);letter-spacing:1.4px;text-shadow:0 0 8p
   <div class="pn"><button class="btn" id="sDir">📁 Escolher pasta</button><button class="btn" id="sRef">🔄 Atualizar pasta</button><button class="btn" id="sClr">🗑 Limpar biblioteca salva</button>
   <span id="sHint" style="width:100%">Escolha uma subpasta de Download ou a pasta Music: o Android bloqueia a pasta Download inteira. Tudo que estiver dentro, inclusive subpastas, é lido.</span></div>
   <h2>APARÊNCIA</h2><div class="pn"><span style="width:100%">Escolha a cor dos detalhes neon</span><input type="range" id="hue" min="0" max="360" step="1" value="195"><button class="btn" id="hueReset">↺ Cor azul original</button></div>
-  <div id="secMic" hidden><h2>ESPECTRO</h2>
-  <div class="pn"><button class="btn" id="bMic">🎙 Permitir espectro</button><span id="micSt" style="width:100%"></span></div></div>
   <h2>SOBRE</h2>
   <div class="pn"><button class="btn" data-go="about">ⓘ Sobre o Aurora Player</button></div>
 </section>
@@ -432,7 +430,7 @@ let lastVF = 0;
   if (playing && (scr === 'player' || scr === 'eq')) NATIVE ? nFft() : an.getByteFrequencyData(data);
   for (let i = 0; i < N; i++) { const k = 1 + Math.floor((i / N) ** 2 * 70); vals[i] = Math.max(playing ? data[k] / 255 : 0, vals[i] * .88); }
   GR.forEach(([a, b], j) => { let s = 0; for (let k = a; k <= b; k++) s += data[k]; lvl[j] = Math.max(playing ? s / (b - a + 1) / 255 : 0, lvl[j] * .85); });
-  if (scr === 'player') { bars($('#vizP'), 0); meter($('#vuL'), [...lvl].slice(0, 4)); meter($('#vuR'), [...lvl].slice(4)); }
+  if (scr === 'player') { bars($('#vizP'), 0); meter($('#vuL'), [...lvl].slice(0, 4)); meter($('#vuR'), [lvl[3], lvl[2], lvl[1], lvl[0]]); }
   else if (scr === 'eq') { st.mode === 'spec' ? bars($('#vizE'), 1) : curve(); meter($('#vuEL'), [avg([...lvl].slice(0, 4))]); meter($('#vuER'), [avg([...lvl].slice(4))]); }
 })(0);
 
@@ -673,8 +671,6 @@ if (NATIVE) {
     if (document.hidden) return;
     let s; try { s = JSON.parse(Android.state()); } catch (e) { return; }
     nPlaying = s.playing;
-    $('#micSt').textContent = s.mic ? (s.viz || !s.playing ? 'Espectro ativo.' : 'Iniciando espectro…') : 'O espectro precisa da permissão de microfone (nada é gravado).';
-    $('#bMic').hidden = !!s.mic;
     if (first) { first = false; shuffle = s.shuf; rep = s.rep; $('#bShuf').classList.toggle('on', shuffle); $('#bRep').classList.toggle('on', rep > 0); $('#bRep').dataset.m = rep; }
     $('#bPlay span').innerHTML = s.playing ? IC.pause : IC.play; $('#mPlay').textContent = s.playing ? '⏸' : '▶';
     if (s.id > 0 && s.id !== lastId) { const sg = songs.find(x => x.key === 'n' + s.id); if (sg) { lastId = s.id; cur = sg; uiTrack(sg); } }
@@ -684,7 +680,6 @@ if (NATIVE) {
     $('#tCur').textContent = fmt(p); $('#tTot').textContent = fmt(d);
     if (s.id > 0 && Date.now() - ls > 2000) { ls = Date.now(); LS('last', { key: 'n' + s.id, pos: p }); }
   }, 400);
-  $('#secMic').hidden = false; $('#bMic').onclick = () => Android.askMic();
   apply();
 }
 
