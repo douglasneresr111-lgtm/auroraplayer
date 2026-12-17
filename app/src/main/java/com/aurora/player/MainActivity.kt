@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.provider.Settings
 import android.webkit.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -59,7 +60,13 @@ class MainActivity : Activity() {
         if (miss.isEmpty()) load() else requestPermissions(miss.toTypedArray(), 1)
     }
 
-    override fun onRequestPermissionsResult(rc: Int, p: Array<out String>, r: IntArray) { load() }
+    override fun onRequestPermissionsResult(rc: Int, p: Array<out String>, r: IntArray) {
+        if (rc == 2) {
+            // microfone negado de vez: abre as configurações do app para liberar o espectro
+            if (r.isEmpty() || r[0] != PackageManager.PERMISSION_GRANTED)
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        } else load()
+    }
 
     private fun load() {
         if (loaded) return
@@ -110,6 +117,12 @@ class MainActivity : Activity() {
         @JavascriptInterface fun seek(ms: Int) { Engine.seek(ms) }
         @JavascriptInterface fun setMode(shuf: Boolean, r: Int) { Engine.setMode(shuf, r) }
         @JavascriptInterface fun state(): String = Engine.state()
+        @JavascriptInterface fun askMic() {
+            runOnUiThread {
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2)
+            }
+        }
         @JavascriptInterface fun art(id: Long): String = Engine.art(id)
         @JavascriptInterface fun fft(): String = Engine.fft()
 

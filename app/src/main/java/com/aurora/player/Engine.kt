@@ -109,7 +109,9 @@ object Engine {
         var dur = 0
         try { mp?.let { pos = it.currentPosition; dur = it.duration } } catch (e: Exception) { }
         return JSONObject().put("id", cur).put("playing", isPlaying()).put("pos", pos).put("dur", dur)
-            .put("shuf", shuffle).put("rep", rep).toString()
+            .put("shuf", shuffle).put("rep", rep)
+            .put("mic", app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+            .put("viz", viz != null).toString()
     }
 
     /** Espectro para a página: 128 caracteres (valor + 32). */
@@ -138,6 +140,8 @@ object Engine {
         try {
             val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
             try { mp?.release() } catch (e: Exception) { }
+            try { viz?.release() } catch (e: Exception) { }
+            viz = null; vizTry = 0L
             val p = MediaPlayer()
             p.setAudioSessionId(sid)
             p.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
@@ -287,14 +291,12 @@ object Engine {
             .setState(if (pl) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, pos.toLong(), if (pl) 1f else 0f)
             .build())
         val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        session?.isActive = pl
         if (pl) {
             shown = true
             if (!started) startSvc() else nm.notify(1, notif())
-        } else {
-            // Pausou/parou: remove a notificação em vez de republicá-la.
-            shown = false
-            if (started) PlayerService.inst?.demote() else nm.cancel(1)
+        } else if (shown) {
+            if (started) PlayerService.inst?.demote()
+            nm.notify(1, notif())
         }
     }
 
@@ -334,17 +336,6 @@ object Engine {
 
     // ações vindas dos botões da notificação
     fun cmd(a: String?) {
-        when (a) {
-            "play" -> h.post { doResume() }
-            "pause" -> h.post { doPause() }
-            "next" -> next()
-            "prev" -> prev()
-            "dismiss" -> h.post {
-                shown = false
-                (app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(1)
-                session?.isActive = false
-                if (!isPlaying()) PlayerService.inst?.demote()
-            }
-        }
+        when (a) { "play" -> h.post { doResume() }; "pause" -> h.post { doPause() }; "next" -> next(); "prev" -> prev(); "dismiss" -> shown = false }
     }
 }
