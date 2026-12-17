@@ -51,22 +51,14 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33) {
             need += Manifest.permission.READ_MEDIA_AUDIO
             need += Manifest.permission.POST_NOTIFICATIONS
-            need += Manifest.permission.RECORD_AUDIO
         } else {
             need += Manifest.permission.READ_EXTERNAL_STORAGE
-            need += Manifest.permission.RECORD_AUDIO
         }
         val miss = need.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (miss.isEmpty()) load() else requestPermissions(miss.toTypedArray(), 1)
     }
 
-    override fun onRequestPermissionsResult(rc: Int, p: Array<out String>, r: IntArray) {
-        if (rc == 2) {
-            // microfone negado de vez: abre as configurações do app para liberar o espectro
-            if (r.isEmpty() || r[0] != PackageManager.PERMISSION_GRANTED)
-                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-        } else load()
-    }
+    override fun onRequestPermissionsResult(rc: Int, p: Array<out String>, r: IntArray) { load() }
 
     private fun load() {
         if (loaded) return
@@ -117,12 +109,6 @@ class MainActivity : Activity() {
         @JavascriptInterface fun seek(ms: Int) { Engine.seek(ms) }
         @JavascriptInterface fun setMode(shuf: Boolean, r: Int) { Engine.setMode(shuf, r) }
         @JavascriptInterface fun state(): String = Engine.state()
-        @JavascriptInterface fun askMic() {
-            runOnUiThread {
-                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
-                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2)
-            }
-        }
         @JavascriptInterface fun art(id: Long): String = Engine.art(id)
         @JavascriptInterface fun fft(): String = Engine.fft()
 

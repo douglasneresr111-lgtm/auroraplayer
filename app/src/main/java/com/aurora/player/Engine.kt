@@ -22,7 +22,9 @@ import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.Virtualizer
-import android.media.audiofx.Visualizer
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
@@ -35,7 +37,12 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.ln
+import kotlin.math.sin
+import kotlin.math.sqrt
+import java.nio.ByteOrder
 
 /** Motor de áudio nativo: MediaPlayer + efeitos do Android + MediaSession (Bluetooth/notificação). */
 object Engine {
@@ -51,9 +58,6 @@ object Engine {
     private var bb: BassBoost? = null
     private var vz: Virtualizer? = null
     private var le: LoudnessEnhancer? = null
-    private var viz: Visualizer? = null
-    private var vizTry = 0L
-    private val fb = ByteArray(256)
     private var title = ""
     private var artist = ""
     private var art: Bitmap? = null
@@ -109,30 +113,145 @@ object Engine {
         var dur = 0
         try { mp?.let { pos = it.currentPosition; dur = it.duration } } catch (e: Exception) { }
         return JSONObject().put("id", cur).put("playing", isPlaying()).put("pos", pos).put("dur", dur)
-            .put("shuf", shuffle).put("rep", rep)
-            .put("mic", app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
-            .put("viz", viz != null).toString()
+            .put("shuf", shuffle).put("rep", rep).toString()
     }
 
-    /** Espectro para a página: 128 caracteres (valor + 32). */
+    // ---------- espectro SEM microfone: a faixa é analisada (FFT) e sincronizada com a posição ----------
+    private const val FPS = 30
+    @Volatile private var spec = ByteArray(0)
+    @Volatile private var specFrames = 0
+    @Volatile private var specGen = 0
+    private val cosT = FloatArray(128) { cos(2 * PI * it / 256).toFloat() }
+    private val sinT = FloatArray(128) { sin(2 * PI * it / 256).toFloat() }
+    private val hann = FloatArray(256) { (0.5 - 0.5 * cos(2 * PI * it / 255)).toFloat() }
+
+    /** 128 caracteres (valor + 32) com o espectro do instante atual. */
     fun fft(): String {
-        if (viz == null && System.currentTimeMillis() - vizTry > 3000) {
-            vizTry = System.currentTimeMillis()
-            if (app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                try { viz = Visualizer(sid).apply { setCaptureSize(256); setEnabled(true) } } catch (e: Throwable) { }
-            }
+        val p = try { mp?.currentPosition ?: 0 } catch (e: Exception) { 0 }
+        val idx = (p.toLong() * FPS / 1000).toInt()
+        val sp = spec
+        if (idx < 0 || idx >= specFrames || (idx + 1) * 128 > sp.size) return String(CharArray(128) { 32.toChar() })
+        return String(CharArray(128) { ((sp[idx * 128 + it].toInt() and 255) + 32).toChar() })
+    }
+
+    private fun fft256(re: FloatArray, im: FloatArray) {
+        var j = 0
+        for (i in 1 until 256) {
+            var bit = 128
+            while ((j and bit) != 0) { j = j xor bit; bit = bit shr 1 }
+            j = j xor bit
+            if (i < j) { val a = re[i]; re[i] = re[j]; re[j] = a; val b = im[i]; im[i] = im[j]; im[j] = b }
         }
-        val v = viz ?: return ""
-        return try {
-            v.getFft(fb)
-            val o = CharArray(128)
-            o[0] = (minOf(255, abs(fb[0].toInt()) * 2) + 32).toChar()
-            for (k in 1 until 128) {
-                val m = hypot(fb[2 * k].toDouble(), fb[2 * k + 1].toDouble())
-                o[k] = (minOf(255, (m * 3).toInt()) + 32).toChar()
+        var len = 2
+        while (len <= 256) {
+            val half = len / 2
+            val step = 256 / len
+            var i = 0
+            while (i < 256) {
+                for (q in 0 until half) {
+                    val wr = cosT[q * step]
+                    val wi = -sinT[q * step]
+                    val a = i + q
+                    val b = a + half
+                    val tr = re[b] * wr - im[b] * wi
+                    val ti = re[b] * wi + im[b] * wr
+                    re[b] = re[a] - tr; im[b] = im[a] - ti
+                    re[a] = re[a] + tr; im[a] = im[a] + ti
+                }
+                i += len
             }
-            String(o)
-        } catch (e: Throwable) { "" }
+            len *= 2
+        }
+    }
+
+    private fun analyze(uri: android.net.Uri, durMs: Int) {
+        specGen += 1
+        val gen = specGen
+        val total = minOf(72000, durMs / 1000 * FPS + 2 * FPS)
+        val arr = ByteArray(total * 128)
+        spec = arr
+        specFrames = 0
+        Thread {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+            val ex = MediaExtractor()
+            var codec: MediaCodec? = null
+            try {
+                ex.setDataSource(app, uri, null)
+                var ti = -1
+                var fmt: MediaFormat? = null
+                for (i in 0 until ex.trackCount) {
+                    val f = ex.getTrackFormat(i)
+                    if ((f.getString(MediaFormat.KEY_MIME) ?: "").startsWith("audio/")) { ti = i; fmt = f; break }
+                }
+                if (ti < 0 || fmt == null) return@Thread
+                ex.selectTrack(ti)
+                val c = MediaCodec.createDecoderByType(fmt.getString(MediaFormat.KEY_MIME)!!)
+                codec = c
+                c.configure(fmt, null, null, 0)
+                c.start()
+                var sr = if (fmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE) else 44100
+                var ch = if (fmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) fmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT) else 2
+                var hop = sr / FPS
+                val ring = FloatArray(256)
+                val re = FloatArray(256)
+                val im = FloatArray(256)
+                var rp = 0
+                var since = 0
+                var frames = 0
+                val info = MediaCodec.BufferInfo()
+                var inDone = false
+                var outDone = false
+                while (!outDone && gen == specGen && frames < total) {
+                    if (!inDone) {
+                        val ii = c.dequeueInputBuffer(5000)
+                        if (ii >= 0) {
+                            val b = c.getInputBuffer(ii)!!
+                            val n = ex.readSampleData(b, 0)
+                            if (n < 0) { c.queueInputBuffer(ii, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inDone = true }
+                            else { c.queueInputBuffer(ii, 0, n, ex.sampleTime, 0); ex.advance() }
+                        }
+                    }
+                    val oi = c.dequeueOutputBuffer(info, 5000)
+                    if (oi >= 0) {
+                        val ob = c.getOutputBuffer(oi)!!
+                        ob.position(info.offset)
+                        ob.limit(info.offset + info.size)
+                        val sb = ob.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+                        while (sb.remaining() >= ch && frames < total) {
+                            var s = 0f
+                            for (q in 0 until ch) s += sb.get().toFloat()
+                            ring[rp] = s / ch / 32768f
+                            rp = (rp + 1) and 255
+                            since += 1
+                            if (since >= hop) {
+                                since = 0
+                                for (q in 0 until 256) { re[q] = ring[(rp + q) and 255] * hann[q]; im[q] = 0f }
+                                fft256(re, im)
+                                val base = frames * 128
+                                for (q in 0 until 128) {
+                                    val m = sqrt(re[q] * re[q] + im[q] * im[q]).toDouble()
+                                    arr[base + q] = (minOf(1.0, sqrt(m / 24.0)) * 255).toInt().toByte()
+                                }
+                                frames += 1
+                                specFrames = frames
+                            }
+                        }
+                        c.releaseOutputBuffer(oi, false)
+                        if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outDone = true
+                    } else if (oi == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        val nf = c.outputFormat
+                        if (nf.containsKey(MediaFormat.KEY_SAMPLE_RATE)) sr = nf.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                        if (nf.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) ch = nf.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                        hop = sr / FPS
+                    }
+                }
+            } catch (e: Throwable) {
+            } finally {
+                try { codec?.stop() } catch (e: Throwable) { }
+                try { codec?.release() } catch (e: Throwable) { }
+                try { ex.release() } catch (e: Throwable) { }
+            }
+        }.start()
     }
 
     // ---------- lógica (thread principal) ----------
@@ -140,8 +259,6 @@ object Engine {
         try {
             val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
             try { mp?.release() } catch (e: Exception) { }
-            try { viz?.release() } catch (e: Exception) { }
-            viz = null; vizTry = 0L
             val p = MediaPlayer()
             p.setAudioSessionId(sid)
             p.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
@@ -154,6 +271,7 @@ object Engine {
             mp = p
             cur = id
             loadMeta(id, uri)
+            analyze(uri, try { p.duration } catch (e: Exception) { 0 })
             if (auto && focus()) p.start()
             update()
         } catch (e: Exception) { update() }
