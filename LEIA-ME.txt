@@ -1,3 +1,9 @@
+NOVIDADES DA VERSAO 1.6
+- Espectro refeito: o app analisa o proprio audio da faixa e
+  sincroniza com a posicao. Nao usa mais o microfone (permissao
+  removida) e funciona tambem com Bluetooth e fones.
+- Medidores laterais espelhados, com 4 colunas de cada lado.
+
 NOVIDADES DA VERSAO 1.5
 - Botoes com aneis mais finos, parecidos com a imagem de referencia.
 - Ao tocar, o centro do botao acende.
