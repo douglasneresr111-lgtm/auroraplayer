@@ -122,7 +122,7 @@ class MainActivity : Activity() {
         fun setFx(json: String) {
             val o = JSONObject(json)
             val g = o.getJSONArray("g")
-            Engine.setFx(DoubleArray(5) { g.optDouble(it, 0.0) }, o.optDouble("bass", 0.0), o.optDouble("virt", 0.0), o.optDouble("loud", 0.0))
+            Engine.setFx(DoubleArray(7) { g.optDouble(it, 0.0) }, o.optDouble("bass", 0.0), o.optDouble("virt", 0.0), o.optDouble("loud", 0.0))
         }
     }
 

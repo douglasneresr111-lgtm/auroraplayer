@@ -65,12 +65,12 @@ object Engine {
     private var queue = LongArray(0)
     private var shuffle = false
     private var rep = 0
-    private var gains = DoubleArray(5)
+    private var gains = DoubleArray(7)
     private var bass = 0.0
     private var virt = 0.0
     private var loud = 0.0
     private var afReq: AudioFocusRequest? = null
-    private val F = doubleArrayOf(60.0, 230.0, 910.0, 3000.0, 14000.0)
+    private val F = doubleArrayOf(60.0, 125.0, 230.0, 910.0, 3000.0, 6000.0, 14000.0)
 
     fun init(c: Context) {
         if (this::app.isInitialized) return
@@ -367,6 +367,19 @@ object Engine {
         session?.setMetadata(mb.build())
     }
 
+    /** Ganho (dB) da curva de 7 pontos na frequência f, interpolado em escala logarítmica. */
+    private fun gainAt(f: Double): Double {
+        if (f <= F[0]) return gains[0]
+        if (f >= F[F.size - 1]) return gains[F.size - 1]
+        for (i in 0 until F.size - 1) {
+            if (f <= F[i + 1]) {
+                val x = (ln(f) - ln(F[i])) / (ln(F[i + 1]) - ln(F[i]))
+                return gains[i] + (gains[i + 1] - gains[i]) * x
+            }
+        }
+        return 0.0
+    }
+
     /** Efeitos ficam DESLIGADOS (som original) até você mexer no equalizador. */
     private fun applyFx() {
         val eqOn = bass > 0.0 || gains.any { it != 0.0 }
@@ -377,10 +390,7 @@ object Engine {
                     val r = e.bandLevelRange
                     for (b in 0 until e.numberOfBands.toInt()) {
                         val f = e.getCenterFreq(b.toShort()) / 1000.0
-                        var j = 0
-                        var best = 1e9
-                        for (k in F.indices) { val d = abs(ln(f / F[k])); if (d < best) { best = d; j = k } }
-                        var g = gains[j]
+                        var g = gainAt(f)
                         if (f < 150) g += bass * 9 else if (f < 500) g += bass * 4
                         e.setBandLevel(b.toShort(), (g * 100).toInt().coerceIn(r[0].toInt(), r[1].toInt()).toShort())
                     }
