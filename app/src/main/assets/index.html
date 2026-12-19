@@ -12,9 +12,6 @@
 html,body{height:100%;margin:0}
 body{background:#020817;color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;max-width:560px;margin:0 auto;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none}
 .bg{position:fixed;inset:0;z-index:-1;background:var(--bgimg) center/cover no-repeat;overflow:hidden}
-.bg.animated::after{content:"";position:absolute;inset:-10%;background:radial-gradient(60% 40% at 30% 20%,hsl(var(--h) 100% 55% / .22),transparent 70%),radial-gradient(50% 40% at 75% 70%,hsl(calc(var(--h) + 75) 100% 62% / .18),transparent 70%);animation:auroraFlow 30s ease-in-out infinite alternate;will-change:transform}
-@keyframes auroraFlow{from{transform:translate3d(-4%,-2%,0)}to{transform:translate3d(4%,3%,0)}}
-@media(prefers-reduced-motion:reduce){.bg.animated::after{animation:none}}
 #app{flex:1;min-height:0;display:flex;flex-direction:column}
 .scr{display:none;flex:1;min-height:0;flex-direction:column;overflow-y:auto;overflow-x:hidden;padding:0 14px}
 .scr.on{display:flex}
@@ -166,10 +163,22 @@ header h1{font-size:clamp(19px,5vw,24px);letter-spacing:1.4px;text-shadow:0 0 8p
 /* analisador de espectro sem bordas */
 .vw{border:0;border-radius:0;background:none;box-shadow:none;overflow:visible}
 @media(max-height:700px){.mb.lg{width:72px;height:72px}.mb.sm{width:50px;height:50px}.ctl{margin:10px 2px 14px}}
+.bg canvas{opacity:0;transition:opacity .8s;pointer-events:none}
+.bg.animated canvas{opacity:.9}
+/* 7 bandas: mesma altura do painel, faixas mais estreitas e medidores laterais finos */
+.eqm{gap:2px;padding-left:4px;padding-right:4px}
+.eqm .vw{width:20px;min-width:20px;border-radius:8px;background:linear-gradient(rgba(0,10,30,.35),rgba(0,10,30,.12))}
+#sliders{gap:0}
+.sl{font-size:10px}
+.sl label{letter-spacing:-.2px}
+.trk{max-width:42px;background:repeating-linear-gradient(0deg,rgba(190,215,255,.5) 0 1px,transparent 1px 11px) left/8px 100% no-repeat,repeating-linear-gradient(0deg,rgba(190,215,255,.5) 0 1px,transparent 1px 11px) right/8px 100% no-repeat}
+.rail{width:12px;margin-left:-6px}
+.th{left:2px;right:2px;height:26px;margin-bottom:-13px}
+.bub{width:34px;height:34px;font-size:12px;top:-40px}
 </style>
 </head>
 <body>
-<div class="bg"></div>
+<div class="bg"><canvas id="aur"></canvas></div>
 <div id="app">
 
 <section id="s-player" class="scr on">
@@ -226,7 +235,7 @@ header h1{font-size:clamp(19px,5vw,24px);letter-spacing:1.4px;text-shadow:0 0 8p
 <section id="s-set" class="scr set">
   <header><h1 class="l">CONFIGURAÇÕES</h1></header>
   <h2>FUNDO E TEMA</h2>
-  <div class="pn"><button class="btn" data-bg="aurora">✦ Aurora</button><button class="btn" id="bAnim">Animação: ligada</button><button class="btn" id="bBg">🖼 Galeria…</button>
+  <div class="pn"><button class="btn" data-bg="aurora">✦ Aurora</button><button class="btn" id="bAnim">Aurora boreal: ligada</button><button class="btn" id="bBg">🖼 Galeria…</button><span style="width:100%">Aurora boreal animada no fundo: muda de cor sozinha e reage aos graves, médios e agudos da música (só no fundo Aurora).</span>
   </div>
   <h2>BIBLIOTECA</h2>
   <div class="pn"><button class="btn" id="sDir">📁 Escolher pasta</button><button class="btn" id="sRef">🔄 Atualizar pasta</button><button class="btn" id="sClr">🗑 Limpar biblioteca salva</button>
@@ -283,7 +292,7 @@ function msg(t, btn) {
 }
 
 /* ---------- navegação ---------- */
-const fit = () => $$('canvas').forEach(c => { const r = devicePixelRatio || 1; if (c.clientWidth) { c.width = c.clientWidth * r; c.height = c.clientHeight * r; } });
+const fit = () => $$('canvas:not(#aur)').forEach(c => { const r = devicePixelRatio || 1; if (c.clientWidth) { c.width = c.clientWidth * r; c.height = c.clientHeight * r; } });
 addEventListener('resize', fit);
 function show(n) {
   scr = n;
@@ -296,9 +305,12 @@ function show(n) {
 $$('[data-go]').forEach(b => b.onclick = () => show(b.dataset.go));
 
 /* ---------- áudio: equalizador, bass boost e virtualizer ---------- */
-const F = [60, 230, 910, 3000, 14000], FT = ['lowshelf', 'peaking', 'peaking', 'peaking', 'highshelf'], FL = ['60Hz', '230Hz', '910Hz', '3kHz', '14kHz'];
+const F = [60, 125, 230, 910, 3000, 6000, 14000], FT = ['lowshelf', 'peaking', 'peaking', 'peaking', 'peaking', 'peaking', 'highshelf'], FL = ['60Hz', '125Hz', '230Hz', '910Hz', '3kHz', '6kHz', '14kHz'];
+const to7 = a => [a[0], Math.round((a[0] + a[1]) / 2), a[1], a[2], a[3], Math.round((a[3] + a[4]) / 2), a[4]];
 const PRE = { Normal: [0, 0, 0, 0, 0], Pop: [-1, 2, 4, 2, -1], Rock: [5, 3, -1, 3, 5], 'Hip-Hop': [6, 4, -1, 2, 3], Jazz: [3, 2, -2, 2, 4], Clássico: [4, 2, -2, 3, 4], Eletrônica: [6, 3, 0, 3, 5], Vocal: [-3, 1, 5, 4, 1], 'Bass Total': [9, 6, 1, 0, 0], Agudos: [0, 0, 1, 5, 8] };
-const st = Object.assign({ g: [0, 0, 0, 0, 0], bass: 0, virt: 0, loud: 0, preset: 'Normal', mode: 'spec' }, LS('eq') || {});
+for (const n in PRE) PRE[n] = to7(PRE[n]);
+const st = Object.assign({ g: [0, 0, 0, 0, 0, 0, 0], bass: 0, virt: 0, loud: 0, preset: 'Normal', mode: 'spec' }, LS('eq') || {});
+if (st.g.length === 5) st.g = to7(st.g);
 let cp = LS('cpre') || {}, filt = [], bassF, pre, sideG;
 function initAudio() {
   if (!ctx) {
@@ -306,7 +318,7 @@ function initAudio() {
     const G = v => { const g = ctx.createGain(); g.gain.value = v; return g; };
     const src = ctx.createMediaElementSource(au);
     pre = G(1);
-    filt = F.map((f, i) => { const b = ctx.createBiquadFilter(); b.type = FT[i]; b.frequency.value = f; if (i && i < 4) b.Q.value = 1; return b; });
+    filt = F.map((f, i) => { const b = ctx.createBiquadFilter(); b.type = FT[i]; b.frequency.value = f; if (FT[i] === 'peaking') b.Q.value = 1.4; return b; });
     bassF = ctx.createBiquadFilter(); bassF.type = 'lowshelf'; bassF.frequency.value = 120;
     src.connect(pre); let p = pre; [...filt, bassF].forEach(n => { p.connect(n); p = n; });
     // Virtualizer: alarga a imagem estéreo (mid/side)
@@ -370,12 +382,12 @@ function syncEq() {
 }
 $('#pre').onchange = e => {
   const n = e.target.value;
-  if (PRE[n]) st.g = [...PRE[n]]; else if (cp[n]) { st.g = [...cp[n].g]; st.bass = cp[n].bass; st.virt = cp[n].virt; }
+  if (PRE[n]) st.g = [...PRE[n]]; else if (cp[n]) { st.g = cp[n].g.length === 5 ? to7(cp[n].g) : [...cp[n].g]; st.bass = cp[n].bass; st.virt = cp[n].virt; }
   st.preset = n; syncEq(); apply();
 };
 $('#mClassic').onclick = () => { st.mode = 'classic'; syncEq(); fit(); apply(); };
 $('#mSpec').onclick = () => { st.mode = 'spec'; syncEq(); fit(); apply(); };
-$('#bReset').onclick = () => { st.g = [0, 0, 0, 0, 0]; st.bass = st.virt = st.loud = 0; st.preset = 'Normal'; syncEq(); apply(); };
+$('#bReset').onclick = () => { st.g = [0, 0, 0, 0, 0, 0, 0]; st.bass = st.virt = st.loud = 0; st.preset = 'Normal'; syncEq(); apply(); };
 $('#bFs').onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (e) {} };
 function dlg(title, val, ok, del) {
   $('#dt').textContent = title; $('#dn').value = val; $('#dDel').hidden = !del; $('#dlg').hidden = false;
@@ -421,17 +433,48 @@ function curve() {
   g.lineTo(w, y(0)); g.lineTo(0, y(0)); g.fillStyle = `hsl(${HUE} 100% 55% / .18)`; g.fill();
 }
 const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+/* ---------- aurora boreal no fundo: cores que mudam e reagem às frequências ---------- */
+const BG = $('.bg'), AC = $('#aur'), ag = AC.getContext('2d'), aLv = [0, 0, 0];
+AC.width = 90; AC.height = 180;
+let lastAur = 0;
+function drawAurora(now) {
+  const W = AC.width, H = AC.height, t = now / 1000;
+  const raw = [lvl[0], (lvl[1] + lvl[2]) / 2, (lvl[3] + lvl[4]) / 2];
+  for (let k = 0; k < 3; k++) aLv[k] += (raw[k] - aLv[k]) * .35;
+  ag.setTransform(1, 0, 0, 1, 0, 0); ag.clearRect(0, 0, W, H);
+  ag.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 3; k++) {
+    const lv = .12 + .88 * Math.min(1, aLv[k] ** .8 * 1.6);
+    const hue = (HUE + t * 6 + k * 55 + aLv[2] * 50) % 360;
+    const base = H * (.2 + k * .1), amp = H * (.04 + .07 * lv), ch = H * (.3 + .3 * lv);
+    const gr = ag.createLinearGradient(0, base, 0, base + ch);
+    gr.addColorStop(0, `hsla(${hue},100%,60%,0)`);
+    gr.addColorStop(.18, `hsla(${hue},100%,62%,${.55 + lv * .4})`);
+    gr.addColorStop(.55, `hsla(${hue + 40},100%,55%,${.15 + lv * .2})`);
+    gr.addColorStop(1, `hsla(${hue + 70},100%,50%,0)`);
+    ag.fillStyle = gr;
+    for (let x = 0; x < W; x += 2) {
+      const dy = amp * Math.sin(x * .09 + t * .7 + k * 2) + amp * .6 * Math.sin(x * .21 - t * 1.1 + k);
+      const ray = .35 + .65 * (.5 + .5 * Math.sin(x * .8 + t * 1.6 + k * 3));
+      ag.globalAlpha = Math.min(1, (.2 + .8 * lv) * ray);
+      ag.setTransform(1, 0, 0, 1, 0, dy);
+      ag.fillRect(x, base, 2, ch);
+    }
+  }
+  ag.setTransform(1, 0, 0, 1, 0, 0); ag.globalAlpha = 1; ag.globalCompositeOperation = 'source-over';
+}
 let lastVF = 0;
 (function loop(now) {
   requestAnimationFrame(loop);
   if (document.hidden || now - lastVF < 33) return;
   lastVF = now;
   const playing = NATIVE ? nPlaying : an && !au.paused;
-  if (playing && (scr === 'player' || scr === 'eq')) NATIVE ? nFft() : an.getByteFrequencyData(data);
+  if (playing && (scr === 'player' || scr === 'eq' || BG.classList.contains('animated'))) NATIVE ? nFft() : an.getByteFrequencyData(data);
   for (let i = 0; i < N; i++) { const k = 1 + Math.floor((i / N) ** 2 * 70); vals[i] = Math.max(playing ? data[k] / 255 : 0, vals[i] * .88); }
   GR.forEach(([a, b], j) => { let s = 0; for (let k = a; k <= b; k++) s += data[k]; lvl[j] = Math.max(playing ? s / (b - a + 1) / 255 : 0, lvl[j] * .85); });
   if (scr === 'player') { bars($('#vizP'), 0); meter($('#vuL'), [...lvl].slice(0, 4)); meter($('#vuR'), [lvl[3], lvl[2], lvl[1], lvl[0]]); }
   else if (scr === 'eq') { st.mode === 'spec' ? bars($('#vizE'), 1) : curve(); meter($('#vuEL'), [avg([...lvl].slice(0, 4))]); meter($('#vuER'), [avg([...lvl].slice(4))]); }
+  if (BG.classList.contains('animated') && now - lastAur >= 50) { lastAur = now; drawAurora(now); }
 })(0);
 
 /* ---------- armazenamento (IndexedDB) ---------- */
@@ -617,7 +660,7 @@ function setBg(m) {
   const R = document.documentElement.style, ov = 'linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.72)),', c = LS('bg');
   if (m === 'custom' && c) R.setProperty('--bgimg', ov + 'url("' + c + '")');
   else { R.removeProperty('--bgimg'); m = 'aurora'; }
-  $('.bg').classList.toggle('animated', m === 'aurora' && animOn); $('#bAnim').textContent = 'Animação: ' + (animOn ? 'ligada' : 'desligada');
+  $('.bg').classList.toggle('animated', m === 'aurora' && animOn); $('#bAnim').textContent = 'Aurora boreal: ' + (animOn ? 'ligada' : 'desligada');
   LS('bgm', m); $$('[data-bg]').forEach(b => b.classList.toggle('on', b.dataset.bg === m));
 }
 $$('[data-bg]').forEach(b => b.onclick = () => setBg(b.dataset.bg));
