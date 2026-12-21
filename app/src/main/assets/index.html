@@ -164,7 +164,8 @@ header h1{font-size:clamp(19px,5vw,24px);letter-spacing:1.4px;text-shadow:0 0 8p
 .vw{border:0;border-radius:0;background:none;box-shadow:none;overflow:visible}
 @media(max-height:700px){.mb.lg{width:72px;height:72px}.mb.sm{width:50px;height:50px}.ctl{margin:10px 2px 14px}}
 .bg canvas{opacity:0;transition:opacity .8s;pointer-events:none}
-.bg.animated canvas{opacity:.9}
+.bg.animated #aur{opacity:.9}
+.bg.ledon #led{opacity:.85}
 /* 7 bandas: mesma altura do painel, faixas mais estreitas e medidores laterais finos */
 .eqm{gap:2px;padding-left:4px;padding-right:4px}
 .eqm .vw{width:20px;min-width:20px;border-radius:8px;background:linear-gradient(rgba(0,10,30,.35),rgba(0,10,30,.12))}
@@ -175,28 +176,33 @@ header h1{font-size:clamp(19px,5vw,24px);letter-spacing:1.4px;text-shadow:0 0 8p
 .rail{width:12px;margin-left:-6px}
 .th{left:2px;right:2px;height:26px;margin-bottom:-13px}
 .bub{width:34px;height:34px;font-size:12px;top:-40px}
-/* disco transparente: gira enquanto a música toca */
-.disc{position:absolute;inset:7%;border-radius:50%;pointer-events:none;opacity:.35;transition:opacity .5s;border:1.5px solid rgba(255,255,255,.35);
- box-shadow:0 0 18px hsl(var(--h) 100% 60% / .35),inset 0 0 22px rgba(0,0,0,.35);
- background:radial-gradient(circle,hsl(var(--h) 100% 60% / .45) 0 13%,transparent 14%),
-  conic-gradient(rgba(255,255,255,.26),transparent 16%,transparent 50%,rgba(255,255,255,.26) 50%,transparent 66%,transparent),
-  radial-gradient(circle,transparent 0 14%,rgba(0,6,20,.3) 14% 100%),
-  repeating-radial-gradient(circle,rgba(255,255,255,.10) 0 1px,rgba(0,0,0,.18) 1px 3px);
+/* disco de vidro: círculo perfeito (tamanho em px definido pelo JS), gira; o reflexo fica parado */
+.discw{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.discw>*{grid-area:1/1}
+.disc,.gloss{width:var(--d,70%);height:var(--d,70%);border-radius:50%;backface-visibility:hidden}
+.disc{opacity:.4;transition:opacity .5s;border:1.5px solid rgba(255,255,255,.4);box-shadow:0 0 18px hsl(var(--h) 100% 60% / .35);
+ background:radial-gradient(circle,hsl(var(--h) 100% 60% / .4) 0 13%,transparent 14%),
+  conic-gradient(rgba(255,255,255,.16),transparent 14%,transparent 50%,rgba(255,255,255,.16) 50%,transparent 64%,transparent),
+  radial-gradient(circle,transparent 0 14%,rgba(0,6,20,.22) 14% 100%),
+  repeating-radial-gradient(circle,rgba(255,255,255,.09) 0 1px,rgba(0,0,0,.16) 1px 3px);
  animation:discSpin 5s linear infinite;animation-play-state:paused;will-change:transform}
 .disc::after{content:"";position:absolute;left:50%;top:50%;width:5%;height:5%;margin:-2.5% 0 0 -2.5%;border-radius:50%;background:rgba(0,0,0,.65);box-shadow:0 0 0 2px rgba(255,255,255,.45)}
 .art.playing .disc{opacity:.75;animation-play-state:running}
+.gloss{position:relative;background:radial-gradient(120% 80% at 28% 16%,rgba(255,255,255,.5),rgba(255,255,255,.1) 30%,transparent 52%),radial-gradient(90% 60% at 74% 90%,rgba(255,255,255,.2),transparent 55%);
+ box-shadow:inset 0 0 0 1px rgba(255,255,255,.4),inset 0 6px 14px rgba(255,255,255,.2),inset 0 -8px 16px rgba(0,0,0,.28)}
+.gloss::before{content:"";position:absolute;left:14%;top:7%;width:60%;height:30%;border-radius:50%;background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,0));transform:rotate(-24deg)}
 @keyframes discSpin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
-<div class="bg"><canvas id="aur"></canvas></div>
+<div class="bg"><canvas id="aur"></canvas><canvas id="led"></canvas></div>
 <div id="app">
 
 <section id="s-player" class="scr on">
   <header><button class="ib" data-go="set">⚙</button><h1>AURORA <b>PLAYER</b></h1><button class="ib" id="hFav">♡</button></header>
   <div class="stage">
     <div class="vw"><canvas id="vuL"></canvas></div>
-    <div class="art"><img id="cover" alt="" decoding="async"><div class="disc"></div></div>
+    <div class="art"><img id="cover" alt="" decoding="async"><div class="discw"><div class="disc"></div><div class="gloss"></div></div></div>
     <div class="vw"><canvas id="vuR"></canvas></div>
   </div>
   <div id="title">Nenhuma música</div>
@@ -246,7 +252,7 @@ header h1{font-size:clamp(19px,5vw,24px);letter-spacing:1.4px;text-shadow:0 0 8p
 <section id="s-set" class="scr set">
   <header><h1 class="l">CONFIGURAÇÕES</h1></header>
   <h2>FUNDO E TEMA</h2>
-  <div class="pn"><button class="btn" data-bg="aurora">✦ Aurora</button><button class="btn" id="bAnim">Aurora boreal: ligada</button><button class="btn" id="bBg">🖼 Galeria…</button><span style="width:100%">Aurora boreal animada no fundo: muda de cor sozinha e reage aos graves, médios e agudos da música (só no fundo Aurora).</span>
+  <div class="pn"><button class="btn" data-bg="aurora">✦ Aurora</button><button class="btn" data-bg="led">▦ Espectro LED</button><button class="btn" id="bAnim">Fundo animado: ligado</button><button class="btn" id="bBg">🖼 Galeria…</button><span style="width:100%">Fundo animado: a Aurora boreal muda de cor e reage à música; o Espectro LED mostra colunas coloridas (arco-íris) que sobem com os graves, médios e agudos.</span>
   </div>
   <h2>BIBLIOTECA</h2>
   <div class="pn"><button class="btn" id="sDir">📁 Escolher pasta</button><button class="btn" id="sRef">🔄 Atualizar pasta</button><button class="btn" id="sClr">🗑 Limpar biblioteca salva</button>
@@ -303,7 +309,8 @@ function msg(t, btn) {
 }
 
 /* ---------- navegação ---------- */
-const fit = () => $$('canvas:not(#aur)').forEach(c => { const r = devicePixelRatio || 1; if (c.clientWidth) { c.width = c.clientWidth * r; c.height = c.clientHeight * r; } });
+function sizeDisc() { const a = $('.art'), w = a.clientWidth, h = a.clientHeight; if (!w) return; $('.discw').style.setProperty('--d', Math.floor(Math.min(w, h) * .86 / 2) * 2 + 'px'); }
+const fit = () => { sizeDisc(); $$('canvas:not(#aur):not(#led)').forEach(c => { const r = devicePixelRatio || 1; if (c.clientWidth) { c.width = c.clientWidth * r; c.height = c.clientHeight * r; } }); };
 addEventListener('resize', fit);
 function show(n) {
   scr = n;
@@ -474,18 +481,38 @@ function drawAurora(now) {
   }
   ag.setTransform(1, 0, 0, 1, 0, 0); ag.globalAlpha = 1; ag.globalCompositeOperation = 'source-over';
 }
+const LC = $('#led'), lg = LC.getContext('2d'), LCOLS = 16, LROWS = 26, lpk = new Float32Array(LCOLS);
+LC.width = 192; LC.height = 384;
+let lastLed = 0;
+function drawLed(now) {
+  const W = LC.width, H = LC.height, cw = W / LCOLS, rh = H / LROWS, t = now / 1000;
+  lg.clearRect(0, 0, W, H);
+  for (let c = 0; c < LCOLS; c++) {
+    const i0 = Math.floor(c * N / LCOLS), i1 = Math.max(i0 + 1, Math.floor((c + 1) * N / LCOLS));
+    let v = 0; for (let i = i0; i < i1; i++) v = Math.max(v, vals[i]);
+    v = Math.min(1, v ** .8 * 1.25);
+    lpk[c] = Math.max(v, lpk[c] - .02);
+    const lit = Math.round(v * LROWS), pk = Math.round(lpk[c] * LROWS), hue = (c / (LCOLS - 1) * 320 + t * 12) % 360;
+    const on = `hsl(${hue} 100% 58% / .85)`, off = `hsl(${hue} 100% 50% / .07)`;
+    for (let r = 0; r < LROWS; r++) {
+      lg.fillStyle = (r < lit || r === pk - 1) ? on : off;
+      lg.fillRect(c * cw + cw * .12, H - (r + 1) * rh + rh * .16, cw * .76, rh * .68);
+    }
+  }
+}
 let lastVF = 0;
 (function loop(now) {
   requestAnimationFrame(loop);
   if (document.hidden || now - lastVF < 33) return;
   lastVF = now;
   const playing = NATIVE ? nPlaying : an && !au.paused;
-  if (playing && (scr === 'player' || scr === 'eq' || BG.classList.contains('animated'))) NATIVE ? nFft() : an.getByteFrequencyData(data);
+  if (playing && (scr === 'player' || scr === 'eq' || BG.classList.contains('animated') || BG.classList.contains('ledon'))) NATIVE ? nFft() : an.getByteFrequencyData(data);
   for (let i = 0; i < N; i++) { const k = 1 + Math.floor((i / N) ** 2 * 70); vals[i] = Math.max(playing ? data[k] / 255 : 0, vals[i] * .88); }
   GR.forEach(([a, b], j) => { let s = 0; for (let k = a; k <= b; k++) s += data[k]; lvl[j] = Math.max(playing ? s / (b - a + 1) / 255 : 0, lvl[j] * .85); });
   if (scr === 'player') { meter($('#vuL'), [...lvl].slice(0, 4)); meter($('#vuR'), [lvl[3], lvl[2], lvl[1], lvl[0]]); }
   else if (scr === 'eq') { st.mode === 'spec' ? bars($('#vizE'), 1) : curve(); meter($('#vuEL'), [avg([...lvl].slice(0, 4))]); meter($('#vuER'), [avg([...lvl].slice(4))]); }
   if (BG.classList.contains('animated') && now - lastAur >= 50) { lastAur = now; drawAurora(now); }
+  if (BG.classList.contains('ledon') && now - lastLed >= 50) { lastLed = now; drawLed(now); }
 })(0);
 
 /* ---------- armazenamento (IndexedDB) ---------- */
@@ -670,8 +697,8 @@ let animOn = LS('anim') !== false;
 function setBg(m) {
   const R = document.documentElement.style, ov = 'linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.72)),', c = LS('bg');
   if (m === 'custom' && c) R.setProperty('--bgimg', ov + 'url("' + c + '")');
-  else { R.removeProperty('--bgimg'); m = 'aurora'; }
-  $('.bg').classList.toggle('animated', m === 'aurora' && animOn); $('#bAnim').textContent = 'Aurora boreal: ' + (animOn ? 'ligada' : 'desligada');
+  else { R.removeProperty('--bgimg'); if (m !== 'led') m = 'aurora'; }
+  $('.bg').classList.toggle('animated', m === 'aurora' && animOn); $('.bg').classList.toggle('ledon', m === 'led' && animOn); $('#bAnim').textContent = 'Fundo animado: ' + (animOn ? 'ligado' : 'desligado');
   LS('bgm', m); $$('[data-bg]').forEach(b => b.classList.toggle('on', b.dataset.bg === m));
 }
 $$('[data-bg]').forEach(b => b.onclick = () => setBg(b.dataset.bg));
