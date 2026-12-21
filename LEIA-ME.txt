@@ -1,3 +1,10 @@
+NOVIDADES DA VERSAO 1.9
+- Capa padrao "Cover not found" (disco de vinil neon): aparece
+  quando a musica nao tem capa. Arquivo:
+  app/src/main/assets/default_cover.jpg  (pode trocar quando quiser,
+  mantendo o nome; use ate 800x800 px).
+  As outras imagens do projeto nao foram alteradas.
+
 NOVIDADES DA VERSAO 1.8
 - Equalizador com 7 bandas: 60 Hz, 125 Hz, 230 Hz, 910 Hz, 3 kHz,
   6 kHz e 14 kHz. Presets e ajustes antigos foram convertidos.
