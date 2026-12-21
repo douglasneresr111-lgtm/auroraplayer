@@ -175,6 +175,17 @@ header h1{font-size:clamp(19px,5vw,24px);letter-spacing:1.4px;text-shadow:0 0 8p
 .rail{width:12px;margin-left:-6px}
 .th{left:2px;right:2px;height:26px;margin-bottom:-13px}
 .bub{width:34px;height:34px;font-size:12px;top:-40px}
+/* disco transparente: gira enquanto a música toca */
+.disc{position:absolute;inset:7%;border-radius:50%;pointer-events:none;opacity:.35;transition:opacity .5s;border:1.5px solid rgba(255,255,255,.35);
+ box-shadow:0 0 18px hsl(var(--h) 100% 60% / .35),inset 0 0 22px rgba(0,0,0,.35);
+ background:radial-gradient(circle,hsl(var(--h) 100% 60% / .45) 0 13%,transparent 14%),
+  conic-gradient(rgba(255,255,255,.26),transparent 16%,transparent 50%,rgba(255,255,255,.26) 50%,transparent 66%,transparent),
+  radial-gradient(circle,transparent 0 14%,rgba(0,6,20,.3) 14% 100%),
+  repeating-radial-gradient(circle,rgba(255,255,255,.10) 0 1px,rgba(0,0,0,.18) 1px 3px);
+ animation:discSpin 5s linear infinite;animation-play-state:paused;will-change:transform}
+.disc::after{content:"";position:absolute;left:50%;top:50%;width:5%;height:5%;margin:-2.5% 0 0 -2.5%;border-radius:50%;background:rgba(0,0,0,.65);box-shadow:0 0 0 2px rgba(255,255,255,.45)}
+.art.playing .disc{opacity:.75;animation-play-state:running}
+@keyframes discSpin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -185,7 +196,7 @@ header h1{font-size:clamp(19px,5vw,24px);letter-spacing:1.4px;text-shadow:0 0 8p
   <header><button class="ib" data-go="set">⚙</button><h1>AURORA <b>PLAYER</b></h1><button class="ib" id="hFav">♡</button></header>
   <div class="stage">
     <div class="vw"><canvas id="vuL"></canvas></div>
-    <div class="art"><img id="cover" alt="" decoding="async"><canvas id="vizP"></canvas></div>
+    <div class="art"><img id="cover" alt="" decoding="async"><div class="disc"></div></div>
     <div class="vw"><canvas id="vuR"></canvas></div>
   </div>
   <div id="title">Nenhuma música</div>
@@ -472,7 +483,7 @@ let lastVF = 0;
   if (playing && (scr === 'player' || scr === 'eq' || BG.classList.contains('animated'))) NATIVE ? nFft() : an.getByteFrequencyData(data);
   for (let i = 0; i < N; i++) { const k = 1 + Math.floor((i / N) ** 2 * 70); vals[i] = Math.max(playing ? data[k] / 255 : 0, vals[i] * .88); }
   GR.forEach(([a, b], j) => { let s = 0; for (let k = a; k <= b; k++) s += data[k]; lvl[j] = Math.max(playing ? s / (b - a + 1) / 255 : 0, lvl[j] * .85); });
-  if (scr === 'player') { bars($('#vizP'), 0); meter($('#vuL'), [...lvl].slice(0, 4)); meter($('#vuR'), [lvl[3], lvl[2], lvl[1], lvl[0]]); }
+  if (scr === 'player') { meter($('#vuL'), [...lvl].slice(0, 4)); meter($('#vuR'), [lvl[3], lvl[2], lvl[1], lvl[0]]); }
   else if (scr === 'eq') { st.mode === 'spec' ? bars($('#vizE'), 1) : curve(); meter($('#vuEL'), [avg([...lvl].slice(0, 4))]); meter($('#vuER'), [avg([...lvl].slice(4))]); }
   if (BG.classList.contains('animated') && now - lastAur >= 50) { lastAur = now; drawAurora(now); }
 })(0);
@@ -619,7 +630,7 @@ function restoreLast() {
   if (s) { restored = true; queue = songs; play(s, l.pos || 0, false); }
 }
 au.onended = () => next(true);
-au.onplay = au.onpause = () => { $('#bPlay span').innerHTML = au.paused ? IC.play : IC.pause; $('#mPlay').textContent = au.paused ? '▶' : '⏸'; if (NATIVE) { clearTimeout(pt); try { if (!au.paused) Android.playing(true); else pt = setTimeout(() => { if (au.paused) Android.playing(false); }, 4000); } catch (e) {} } };
+au.onplay = au.onpause = () => { $('#bPlay span').innerHTML = au.paused ? IC.play : IC.pause; $('#mPlay').textContent = au.paused ? '▶' : '⏸'; $('.art').classList.toggle('playing', !au.paused); if (NATIVE) { clearTimeout(pt); try { if (!au.paused) Android.playing(true); else pt = setTimeout(() => { if (au.paused) Android.playing(false); }, 4000); } catch (e) {} } };
 let pt;
 $('#bPlay span').innerHTML = IC.play;
 let lastSave = 0;
@@ -715,7 +726,7 @@ if (NATIVE) {
     let s; try { s = JSON.parse(Android.state()); } catch (e) { return; }
     nPlaying = s.playing;
     if (first) { first = false; shuffle = s.shuf; rep = s.rep; $('#bShuf').classList.toggle('on', shuffle); $('#bRep').classList.toggle('on', rep > 0); $('#bRep').dataset.m = rep; }
-    $('#bPlay span').innerHTML = s.playing ? IC.pause : IC.play; $('#mPlay').textContent = s.playing ? '⏸' : '▶';
+    $('#bPlay span').innerHTML = s.playing ? IC.pause : IC.play; $('#mPlay').textContent = s.playing ? '⏸' : '▶'; $('.art').classList.toggle('playing', s.playing);
     if (s.id > 0 && s.id !== lastId) { const sg = songs.find(x => x.key === 'n' + s.id); if (sg) { lastId = s.id; cur = sg; uiTrack(sg); } }
     const d = s.dur / 1000, p = s.pos / 1000;
     if (!seeking) { $('#seek').max = d; $('#seek').value = p; }
